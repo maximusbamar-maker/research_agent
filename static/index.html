@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171a18">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('research-theme')==='light'?'light':'dark'}catch(_){}</script>
+  <title>Research Companion</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">✳</div>
+        <div><div class="brand-name">Research Companion</div><div class="brand-caption">Your personal research desk</div></div>
+        <button class="icon-button sidebar-toggle" id="sidebarToggle" aria-label="Collapse sidebar">☰</button>
+      </div>
+      <button class="new-chat" id="newChat"><span class="plus">＋</span> New conversation</button>
+      <div class="sidebar-label-row"><span>Your topics</span><span class="topic-count" id="topicCount">0</span></div>
+      <div class="topic-list" id="topicList"></div>
+      <div class="sidebar-bottom">
+        <div class="local-note"><span class="local-dot"></span><span>Memory stored on this computer</span></div>
+        <button class="settings-button" id="openSettings"><span>⚙</span> Settings</button>
+      </div>
+    </aside>
+    <main class="main-panel">
+      <header class="topbar"><button class="sidebar-reopen icon-button" id="sidebarReopen" aria-label="Open sidebar" title="Open sidebar">☰</button><button class="mobile-menu icon-button" id="mobileMenu" aria-label="Open menu">☰</button><div class="crumb" id="crumb">New research</div><div class="topbar-right"><span class="connection-pill" id="connectionPill"><i></i> Checking setup</span><button class="icon-button theme-toggle" id="themeToggle" aria-label="Switch to light mode" title="Switch to light mode">☼</button><button class="icon-button" id="topSettings" aria-label="Settings">⚙</button></div></header>
+      <section class="chat-scroller" id="chatScroller">
+        <div class="welcome" id="welcome">
+          <div class="welcome-symbol">✳</div>
+          <p class="eyebrow">A thoughtful research partner</p>
+          <h1>What would you like to<br><em>learn about?</em></h1>
+          <p class="welcome-copy">Ask a question. I’ll find useful sources, summarize what they say, and remember the research that matters to you.</p>
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="What are some important recent directions in AI research?"><span>✧</span><div><b>Explore recent AI research</b><small>Find current papers and perspectives</small></div><span class="suggestion-arrow">↗</span></button>
+            <button class="suggestion" data-prompt="What are some good beginner guides and video channels for learning about strategy games?"><span>◈</span><div><b>Find a good starting point</b><small>Mix articles, guides, and videos</small></div><span class="suggestion-arrow">↗</span></button>
+            <button class="suggestion" data-prompt="What are the main perspectives on how AI systems should be evaluated?"><span>⌁</span><div><b>Compare different perspectives</b><small>See where reliable sources agree</small></div><span class="suggestion-arrow">↗</span></button>
+          </div>
+        </div>
+        <div class="messages" id="messages" aria-live="polite"></div>
+        <div class="loading-card hidden" id="loadingCard"><div class="loader-orbit"><span></span><span></span><span></span></div><div><b>Gathering useful sources</b><p>Searching and checking what’s relevant…</p></div></div>
+      </section>
+      <div class="composer-wrap">
+        <form class="composer" id="composer"><textarea id="question" rows="1" placeholder="Ask anything you’d like to research…" aria-label="Your research question"></textarea><button class="send-button" id="sendButton" aria-label="Send question">↑</button></form>
+        <div class="composer-hint">Answers include links and concise summaries <span>·</span> Memory stays on this computer</div>
+      </div>
+    </main>
+  </div>
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="settings-card"><button class="modal-close icon-button" id="closeSettings" aria-label="Close settings">×</button><div class="settings-icon">⚙</div><p class="eyebrow">Personal setup</p><h2 id="settingsTitle">Research connection</h2><p class="settings-copy">Choose an installed coding agent. The app rediscovers its command on this computer each time it starts and sends requests in read-only mode.</p><label for="agentSelect">Research agent</label><select id="agentSelect"><option value="codex">Codex CLI</option><option value="gemini">Gemini CLI</option><option value="claude">Claude Code</option></select><div class="codex-status" id="settingsStatus">Checking selected agent…</div><button class="primary-button" id="checkSetup">Check connection</button><div class="settings-footnote"><span class="local-dot"></span>Your research notes and source memory remain local. Questions and selected source context are sent through the chosen agent for research.</div></div>
+  </div>
+  <div class="modal-backdrop hidden" id="manageModal" role="dialog" aria-modal="true" aria-labelledby="manageTitle">
+    <form class="settings-card manage-card" id="manageForm">
+      <button type="button" class="modal-close icon-button" id="closeManage" aria-label="Close">×</button>
+      <div class="settings-icon">✎</div><p class="eyebrow">Organize your memory</p><h2 id="manageTitle">Edit</h2>
+      <label for="manageName" id="manageNameLabel">Name</label>
+      <input class="manage-input" id="manageName" maxlength="120" required>
+      <div id="manageTopicField" class="manage-field hidden"><label for="manageTopic">Main topic</label><select class="manage-input" id="manageTopic"></select></div>
+      <div id="manageGuidanceField" class="manage-field hidden"><label for="manageGuidance">Private guidance for the agent</label><textarea class="manage-input manage-guidance" id="manageGuidance" maxlength="2000" placeholder="What belongs in this topic? Add examples or boundaries to help sort future conversations."></textarea><small>This helps the agent choose this topic. It won’t appear in answers.</small></div>
+      <div class="manage-actions"><button type="button" class="secondary-button" id="cancelManage">Cancel</button><button type="submit" class="primary-button">Save changes</button></div>
+      <div class="settings-status" id="manageStatus"></div>
+    </form>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

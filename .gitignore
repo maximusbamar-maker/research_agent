@@ -1,0 +1,10 @@
+# Local source memory, database, and generated Obsidian vault.
+/data/
+
+# Local agent instructions and skills; keep these out of repository pushes.
+/.agents/
+/SKILLS-LICENSE
+
+__pycache__/
+*.py[cod]
+.venv/

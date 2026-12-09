@@ -32,10 +32,10 @@
           <p class="eyebrow">A thoughtful research partner</p>
           <h1>What would you like to<br><em>learn about?</em></h1>
           <p class="welcome-copy">Ask a question. I’ll find useful sources, summarize what they say, and remember the research that matters to you.</p>
-          <div class="suggestions">
-            <button class="suggestion" data-prompt="What are some important recent directions in AI research?"><span>✧</span><div><b>Explore recent AI research</b><small>Find current papers and perspectives</small></div><span class="suggestion-arrow">↗</span></button>
-            <button class="suggestion" data-prompt="What are some good beginner guides and video channels for learning about strategy games?"><span>◈</span><div><b>Find a good starting point</b><small>Mix articles, guides, and videos</small></div><span class="suggestion-arrow">↗</span></button>
-            <button class="suggestion" data-prompt="What are the main perspectives on how AI systems should be evaluated?"><span>⌁</span><div><b>Compare different perspectives</b><small>See where reliable sources agree</small></div><span class="suggestion-arrow">↗</span></button>
+          <div class="suggestions" id="suggestions" aria-hidden="true">
+            <button class="suggestion" data-kind="recent" data-prompt="What are some important recent directions in AI research?"><span>✧</span><div><b class="suggestion-title">Explore recent AI research</b><small class="suggestion-description">Find recent papers and current findings</small></div><span class="suggestion-arrow">↗</span></button>
+            <button class="suggestion" data-kind="learn" data-prompt="What beginner-friendly guides, explainers, and videos can help me learn strategy games from the basics?"><span>◈</span><div><b class="suggestion-title">Learn strategy games from the basics</b><small class="suggestion-description">Beginner guides, explainers, and videos</small></div><span class="suggestion-arrow">↗</span></button>
+            <button class="suggestion" data-kind="compare" data-prompt="What are the main approaches to evaluating AI systems, and what evidence supports each one?"><span>⌁</span><div><b class="suggestion-title">Compare approaches to AI evaluation</b><small class="suggestion-description">Evidence, disagreements, and open questions</small></div><span class="suggestion-arrow">↗</span></button>
           </div>
         </div>
         <div class="messages" id="messages" aria-live="polite"></div>

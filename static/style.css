@@ -94,3 +94,8 @@ html[data-theme="dark"] .manage-input:focus{border-color:#719078;box-shadow:0 0 
 html[data-theme="dark"] .manage-field small{color:#a0aaa2}
 html[data-theme="dark"] .secondary-button{background:#28312b;border-color:#414c44;color:#c1cbc3}
 html[data-theme="dark"] .secondary-button:hover{background:#323d35}
+
+.suggestions{visibility:hidden}.suggestions.ready{visibility:visible}
+
+.assistant-timing{margin-top:12px;color:#adb4af;font-size:9px;line-height:1.4}
+html[data-theme="dark"] .assistant-timing{color:#566159}

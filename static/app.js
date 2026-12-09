@@ -4,6 +4,8 @@ const messagesEl = $('#messages');
 const scroller = $('#chatScroller');
 let appState = { api_version: 0, topics: [], conversations: [], configured: false, feedback: {} };
 let activeConversation = null;
+let viewRevision = 0;
+let suggestionCycle = 0;
 let sending = false;
 const openTopics = new Set();
 
@@ -37,6 +39,68 @@ function updateConnection() {
   const currentServer = appState.api_version >= 4;
   pill.classList.toggle('ready', currentServer && appState.configured);
   pill.innerHTML = `<i></i>${!currentServer ? 'Restart server' : appState.configured ? 'Research connected' : 'Setup needed'}`;
+}
+
+function nextSuggestionCycle() {
+  try {
+    suggestionCycle = Number(localStorage.getItem('researchSuggestionCycle') || 0) + 1;
+    localStorage.setItem('researchSuggestionCycle', String(suggestionCycle));
+  } catch { suggestionCycle++; }
+  return suggestionCycle;
+}
+
+function renderSuggestions() {
+  const topics = appState.topics || [];
+  const conversations = appState.conversations || [];
+  const scores = new Map(topics.map(topic => [topic.id, { count: 0, positive: 0, latest: '' }]));
+  for (const conversation of conversations) {
+    if (!conversation.topic_id || !scores.has(conversation.topic_id)) continue;
+    const score = scores.get(conversation.topic_id);
+    score.count++;
+    if (conversation.updated_at > score.latest) score.latest = conversation.updated_at;
+  }
+  for (const [key, rating] of Object.entries(appState.feedback || {})) {
+    const topicId = Number(key.split(':')[1]);
+    if (rating?.last_rating === 1 && scores.has(topicId)) scores.get(topicId).positive++;
+  }
+  // Include nested-topic activity when ranking broader interests.
+  for (const topic of topics) {
+    if (!topic.parent_id || !scores.has(topic.parent_id)) continue;
+    const child = scores.get(topic.id), parent = scores.get(topic.parent_id);
+    parent.count += child.count;
+    parent.positive += child.positive;
+    if (child.latest > parent.latest) parent.latest = child.latest;
+  }
+
+  const candidates = topics
+    .map(topic => ({ name: topic.name, score: scores.get(topic.id) }))
+    .filter(item => item.score.count > 0)
+    .sort((a, b) => (b.score.count * 3 + b.score.positive * 0.5) - (a.score.count * 3 + a.score.positive * 0.5) || b.score.latest.localeCompare(a.score.latest));
+  const fallbackTopics = ['AI research', 'generative AI', 'AI safety', 'machine learning', 'AI evaluation', 'AI in education'];
+  const seen = new Set(candidates.map(item => item.name.trim().toLocaleLowerCase()));
+  for (const name of fallbackTopics) {
+    const key = name.toLocaleLowerCase();
+    if (!seen.has(key)) { candidates.push({ name }); seen.add(key); }
+  }
+  const start = suggestionCycle % candidates.length;
+  const selected = Array.from({ length: 3 }, (_, offset) => candidates[(start + offset) % candidates.length].name);
+  const kinds = ['recent', 'learn', 'compare'];
+  const templates = {
+    recent: name => [`Explore recent ${name}`, `Recent findings and useful sources`, `What are the most recent developments in ${name}? Prioritize credible, recent sources and briefly explain what is new.`],
+    learn: name => [`Learn ${name} from the basics`, `Beginner guides, explainers, and videos`, `Find beginner-friendly guides, explainers, and videos that teach ${name} from the basics. Summarize the best starting points.`],
+    compare: name => [`Compare views on ${name}`, `Evidence, disagreements, and open questions`, `What are the main perspectives on ${name}? Compare the evidence, explain where credible sources agree or disagree, and note open questions.`],
+  };
+  document.querySelectorAll('.suggestion').forEach((button, index) => {
+    const name = selected[index];
+    const prompt = templates[kinds[index]](name);
+    const title = name.length > 32 ? `${name.slice(0, 31)}…` : name;
+    button.querySelector('.suggestion-title').textContent = prompt[0].replace(name, title);
+    button.querySelector('.suggestion-description').textContent = prompt[1];
+    button.dataset.prompt = prompt[2];
+  });
+  const container = $('#suggestions');
+  container.classList.add('ready');
+  container.setAttribute('aria-hidden', 'false');
 }
 
 function renderSidebar() {
@@ -231,7 +295,7 @@ function addAssistant(result) {
         feedback.append(label);
         for (const [rating,text] of [[1,'Yes'],[-1,'No']]) {
           const btn=document.createElement('button');btn.textContent=text;btn.dataset.rating=String(rating);
-          btn.onclick=async()=>{try{const data=await api('/api/feedback',{document_id:source.document_id,topic_id:source.topic_id,rating});appState.feedback[feedbackKey]=data.feedback;renderFeedbackState();}catch(e){showError(e.message)}};
+          btn.onclick=async()=>{try{const data=await api('/api/feedback',{document_id:source.document_id,topic_id:source.topic_id,rating});appState.feedback[feedbackKey]=data.feedback;renderFeedbackState();renderSuggestions();}catch(e){showError(e.message)}};
           feedback.append(btn);
         }
         if(savedFeedback) renderFeedbackState();
@@ -251,6 +315,15 @@ function addAssistant(result) {
   if (result.related_topics?.length) {
     const extra=document.createElement('div');extra.className='answer-extra';extra.textContent=`Also connected to: ${result.related_topics.join(' · ')}`;bubble.append(extra);
   }
+  if (result.timing) {
+    const duration = seconds => seconds < 0.1 ? `${Math.round(seconds * 1000)} ms` : `${seconds.toFixed(1)} s`;
+    const note=document.createElement('div');note.className='assistant-timing';
+    const timing=result.timing;
+    const legacyTotal=Number(timing.setup || 0)+Number(timing.research || 0)+Number(timing.finish || 0);
+    const total=Number.isFinite(Number(timing.total)) ? Number(timing.total) : legacyTotal;
+    note.textContent=`Total time: ${duration(total)}`;
+    bubble.append(note);
+  }
   row.append(avatar,bubble); messagesEl.append(row); scrollBottom();
 }
 
@@ -262,18 +335,21 @@ function addStoredMessage(message) {
   }
 }
 
-async function refreshState() {
-  appState = await api('/api/state');
+async function refreshState(forceAgentRefresh=false) {
+  appState = await api(forceAgentRefresh ? '/api/state?refresh=1' : '/api/state');
   if ($('#agentSelect')) $('#agentSelect').value = appState.agent_id || 'codex';
-  updateConnection(); renderSidebar();
+  updateConnection(); renderSidebar(); renderSuggestions();
 }
 
 async function loadConversation(id) {
+  const requestedRevision = ++viewRevision;
   try {
     const data = await api(`/api/conversations/${encodeURIComponent(id)}`);
+    if (requestedRevision !== viewRevision) return;
     activeConversation = id; messagesEl.replaceChildren(); $('#welcome').classList.add('hidden');
     setCurrentTitle(data.conversation.title);
     await refreshState();
+    if (requestedRevision !== viewRevision || activeConversation !== id) return;
     data.messages.forEach(addStoredMessage);
     if (data.conversation.topic_id) expandTopicPath(data.conversation.topic_id);
     renderSidebar();
@@ -283,6 +359,9 @@ async function loadConversation(id) {
 }
 
 async function newConversation() {
+  viewRevision++;
+  nextSuggestionCycle();
+  renderSuggestions();
   activeConversation=null; messagesEl.replaceChildren(); $('#welcome').classList.remove('hidden');
   setCurrentTitle('New research'); renderSidebar(); $('#question').focus();
 }
@@ -291,21 +370,35 @@ async function sendQuestion(text) {
   if (sending || !text.trim()) return;
   if (!managementApiReady()) return;
   if (!appState.configured) { openSettings(); return; }
+  const requestRevision = viewRevision;
+  const requestConversation = activeConversation;
   sending=true; $('#sendButton').disabled=true; $('#question').value=''; autoSize();
   addUserMessage(text);
   $('#loadingCard').classList.remove('hidden'); scrollBottom();
   try {
-    const data=await api('/api/chat',{conversation_id:activeConversation,message:text});
-    activeConversation=data.conversation_id || activeConversation;
-    $('#loadingCard').classList.add('hidden'); addAssistant(data.result);
-    appState=data.state; updateConnection();
-    const active=appState.conversations.find(c=>c.id===activeConversation);
-    if(active?.topic_id) expandTopicPath(active.topic_id);
-    renderSidebar();
-    setCurrentTitle(appState.conversations.find(c=>c.id===activeConversation)?.title || data.result.title || 'Research');
+    const data=await api('/api/chat',{conversation_id:requestConversation,message:text});
+    $('#loadingCard').classList.add('hidden');
+    appState=data.state; updateConnection(); renderSuggestions();
+    const sameView = requestRevision === viewRevision && activeConversation === requestConversation;
+    if (sameView) {
+      activeConversation=data.conversation_id || requestConversation;
+      addAssistant(data.result);
+      const active=appState.conversations.find(c=>c.id===activeConversation);
+      if(active?.topic_id) expandTopicPath(active.topic_id);
+      renderSidebar();
+      setCurrentTitle(appState.conversations.find(c=>c.id===activeConversation)?.title || data.result.title || 'Research');
+    } else {
+      renderSidebar();
+      if (data.conversation_id && activeConversation === data.conversation_id) {
+        await loadConversation(data.conversation_id);
+      }
+    }
   } catch(e) {
     $('#loadingCard').classList.add('hidden'); showError(e.message);
-  } finally { sending=false; $('#sendButton').disabled=false; $('#question').focus(); }
+  } finally {
+    sending=false; $('#sendButton').disabled=false;
+    if (requestRevision === viewRevision) $('#question').focus();
+  }
 }
 
 function autoSize() { const field=$('#question'); field.style.height='auto'; field.style.height=`${Math.min(field.scrollHeight,150)}px`; }
@@ -342,7 +435,7 @@ $('#agentSelect').addEventListener('change', async()=>{
 $('#checkSetup').onclick=async()=>{
   if (!managementApiReady()) { $('#settingsStatus').textContent=outdatedServerMessage(); return; }
   $('#settingsStatus').textContent='Checking selected agent…';
-  try { await refreshState(); $('#settingsStatus').textContent=appState.setup_message; if(appState.configured)setTimeout(closeSettings,900); }
+  try { await refreshState(true); $('#settingsStatus').textContent=appState.setup_message; if(appState.configured)setTimeout(closeSettings,900); }
   catch(e) { $('#settingsStatus').textContent=e.message; }
 };
 $('#sidebarToggle').onclick=()=>{
@@ -355,6 +448,7 @@ document.querySelectorAll('.suggestion').forEach(button=>button.onclick=()=>send
 
 (async()=>{
   setTheme(document.documentElement.dataset.theme || 'dark');
+  nextSuggestionCycle();
   try{await refreshState(); if(!appState.configured) openSettings();}
-  catch(e){showError(`The local app could not load its memory: ${e.message}`);}
+  catch(e){renderSuggestions();showError(`The local app could not load its memory: ${e.message}`);}
 })();
